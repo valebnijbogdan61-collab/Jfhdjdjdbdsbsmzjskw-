@@ -1,0 +1,44 @@
+name: Build IDB APK
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Unpack project zip
+        run: |
+          unzip -q "$(ls *.zip | head -1)" -d proj
+          ls proj
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v3
+        with:
+          gradle-version: 8.7
+      - name: Build debug APK
+        working-directory: proj
+        run: |
+          for i in 1 2 3; do
+            gradle :app:assembleDebug --no-daemon && break
+            if [ "$i" = "3" ]; then exit 1; fi
+            echo "Try $i failed, waiting 60 s"
+            sleep 60
+          done
+      - name: Rename APK
+        run: cp proj/app/build/outputs/apk/debug/app-debug.apk IDB.apk
+      - name: Publish release with APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "v15.0.1-${{ github.run_number }}" IDB.apk --title "IDB 15.0.1" --notes "Instruction: Dont Blink"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: IDB
+          path: IDB.apk
+          
